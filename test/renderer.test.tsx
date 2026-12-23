@@ -77,3 +77,36 @@ test('patches a component whose root element changes', () => {
   root.update(<div><Switch enabled={false} /><span>Next</span></div>);
   expect(container.textContent).toBe('Next');
 });
+
+test('inherits context through intermediate components and scopes overrides to their descendants', () => {
+  const track = vi.fn();
+  const scopedTrack = vi.fn();
+  const container = document.createElement('div');
+
+  function Leaf(props: { label: string }, _state: undefined, context: ComponentContext<AppContext>) {
+    return <button onClick={() => context.track(props.label)}>{props.label} {context.theme}</button>;
+  }
+
+  function Section(props: { label: string }) {
+    return <section><Leaf label={props.label} /></section>;
+  }
+
+  const root = mount(container, (
+    <main>
+      <Section label="Inherited" />
+      <Section label="Theme only" context={{ theme: 'dark' }} />
+      <Section label="Scoped tracker" context={{ theme: 'dark', track: scopedTrack }} />
+    </main>
+  ), { theme: 'light', track });
+
+  const buttons = [...container.querySelectorAll('button')];
+  expect(buttons.map(button => button.textContent)).toEqual([
+    'Inherited light',
+    'Theme only dark',
+    'Scoped tracker dark',
+  ]);
+  buttons.forEach(button => button.click());
+  expect(track.mock.calls).toEqual([['Inherited'], ['Theme only']]);
+  expect(scopedTrack.mock.calls).toEqual([['Scoped tracker']]);
+  root.unmount();
+});

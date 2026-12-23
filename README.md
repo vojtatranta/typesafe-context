@@ -84,7 +84,7 @@ function NumericTheme(
 mount(document.querySelector<HTMLElement>('#app')!, <App />, { theme: 'light' });
 ```
 
-Keep `strict` and `exactOptionalPropertyTypes` enabled to reject explicit `undefined` overrides of required fields. See the [compile-time tests](test/context.types.tsx) for more cases.
+Keep `strict` and `exactOptionalPropertyTypes` enabled to reject explicit `undefined` overrides of required fields. See the [compile-time tests](test/context.test-d.tsx) for more cases. Run `npm test` to run the Vitest runtime and type suites together.
 
 The renderer calls `initialState` once per mounted instance. `context.setState` accepts a replacement or updater function and batches renders in a microtask. `context.onMount` runs after DOM insertion, and its optional return value runs on unmount. Use `root.update(view, context?)` to replace the root view or context.
 
