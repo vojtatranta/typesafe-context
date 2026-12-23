@@ -110,3 +110,75 @@ test('inherits context through intermediate components and scopes overrides to t
   expect(scopedTrack.mock.calls).toEqual([['Scoped tracker']]);
   root.unmount();
 });
+
+test('reuses shallow-equal component output and still renders a child with updated state', async () => {
+  type State = { count: number };
+  const renders = vi.fn();
+  const container = document.createElement('div');
+  const track = vi.fn();
+
+  function Counter(props: { label: string }, state: State, context: ComponentContext<AppContext, State>) {
+    renders('counter', props.label, state.count, context.theme);
+    return <div>
+      <button onClick={() => context.setState(previous => ({ ...previous }))}>Same state</button>
+      <button onClick={() => context.setState(previous => ({ count: previous.count + 1 }))}>
+        {props.label} {state.count} {context.theme}
+      </button>
+    </div>;
+  }
+  Counter.initialState = (): State => ({ count: 0 });
+
+  function Parent(props: { label: string }) {
+    renders('parent', props.label);
+    return <section><Counter label={props.label} /></section>;
+  }
+
+  const root = mount(container, <Parent label="A" />, { theme: 'light', track });
+  const [sameState, increment] = container.querySelectorAll('button');
+
+  renders.mockClear();
+  root.update(<Parent label="A" />, { theme: 'light', track });
+  sameState.click();
+  await Promise.resolve();
+  expect(renders).not.toHaveBeenCalled();
+
+  increment.click();
+  await Promise.resolve();
+  expect(renders.mock.calls).toEqual([['counter', 'A', 1, 'light']]);
+  expect(increment.textContent).toBe('A 1 light');
+
+  renders.mockClear();
+  root.update(<Parent label="B" />);
+  expect(renders.mock.calls).toEqual([['parent', 'B'], ['counter', 'B', 1, 'light']]);
+
+  renders.mockClear();
+  root.update(<Parent label="B" />, { theme: 'dark', track });
+  expect(renders.mock.calls).toEqual([['parent', 'B'], ['counter', 'B', 1, 'dark']]);
+  root.unmount();
+});
+
+test('compares effective context after merging overrides', () => {
+  const renders = vi.fn();
+  const track = vi.fn();
+  const replacementTrack = vi.fn();
+  const container = document.createElement('div');
+
+  function Leaf(_props: {}, _state: undefined, context: ComponentContext<AppContext>) {
+    renders(context.theme, context.track);
+    return <span>{context.theme}</span>;
+  }
+
+  function Parent() {
+    return <section><Leaf context={{ theme: 'dark' }} /></section>;
+  }
+
+  const root = mount(container, <Parent />, { theme: 'light', track });
+  expect(renders.mock.calls).toEqual([['dark', track]]);
+
+  root.update(<Parent />, { theme: 'dark', track });
+  expect(renders).toHaveBeenCalledTimes(1);
+
+  root.update(<Parent />, { theme: 'dark', track: replacementTrack });
+  expect(renders.mock.calls).toEqual([['dark', track], ['dark', replacementTrack]]);
+  root.unmount();
+});

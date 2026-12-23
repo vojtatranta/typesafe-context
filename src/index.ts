@@ -78,7 +78,8 @@ export type IntrinsicElements = {
 };
 
 export function jsx(type: Tag, props: Props | null, ...children: Children[]): VNode {
-  const { key, ...attributes } = props ?? {};
+  // JSX development transforms may inject call-site metadata.
+  const { key, __self, __source, ...attributes } = props ?? {};
   return {
     type,
     props: attributes,
@@ -95,10 +96,27 @@ interface Instance {
   children: Instance[];
   props: Props;
   state?: unknown;
+  renderCache?: { props: Props; state: unknown; context: object; output: Child };
   active: boolean;
   cleanup: Cleanup[];
 }
 type Listener = (event: Event) => void;
+
+function shallowEqual(left: unknown, right: unknown): boolean {
+  if (Object.is(left, right)) return true;
+  if (left === null || right === null || typeof left !== 'object' || typeof right !== 'object') {
+    return false;
+  }
+
+  const prototype = Reflect.getPrototypeOf(left);
+  if (prototype !== Reflect.getPrototypeOf(right)) return false;
+  if (prototype !== null && prototype !== Object.prototype && !Array.isArray(left)) return false;
+
+  const leftKeys = Reflect.ownKeys(left);
+  return leftKeys.length === Reflect.ownKeys(right).length && leftKeys.every(key =>
+    Object.hasOwn(right, key) && Object.is(Reflect.get(left, key), Reflect.get(right, key)),
+  );
+}
 
 function flatten(children: Children): Child[] {
   return Array.isArray(children)
@@ -234,14 +252,16 @@ export function createRenderer<App extends object>() {
 
       if (typeof type === 'function' && vnode) {
         const { context: override, children: _, ...props } = vnode.props;
-        const effective = override ? { ...inherited, ...override as object } : inherited;
+        const effective = { ...inherited, ...override as object | undefined };
+        props.children = vnode.children.length === 1 ? vnode.children[0] : vnode.children;
         const component = type as unknown as ((props: Props, state: unknown, context: object) => Child)
           & { initialState?: () => unknown };
         if (fresh) instance.state = component.initialState?.();
-        const rendered = component(
-          { ...props, children: vnode.children.length === 1 ? vnode.children[0] : vnode.children },
-          instance.state,
-          {
+        const state = instance.state;
+        let cached = instance.renderCache;
+        if (!cached || !shallowEqual(cached.props, props) || !shallowEqual(cached.state, state)
+          || !shallowEqual(cached.context, effective)) {
+          const output = component(props, state, {
             ...effective,
             setState(update: unknown) {
               if (!instance.active) return;
@@ -257,9 +277,12 @@ export function createRenderer<App extends object>() {
                 if (cleanup) instance.cleanup.push(cleanup);
               });
             },
-          },
-        );
-        instance.children = [patch(parent, instance.children[0], rendered, effective)];
+          });
+          cached = { props, state, context: effective, output };
+          instance.renderCache = cached;
+        }
+        // A descendant can have a pending update even when this component reuses its output.
+        instance.children = [patch(parent, instance.children[0], cached.output, effective)];
         instance.dom = instance.children[0].dom;
       } else if (type === '#text') {
         const value = String(child);
