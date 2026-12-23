@@ -13,7 +13,7 @@ npm run build
 
 ```tsx
 import type { ComponentContext } from './src';
-import { h, type AppContext } from './example/jsx';
+import { h, mount, type AppContext } from './example/jsx';
 
 type State = { count: number };
 
@@ -36,11 +36,55 @@ function Counter(
 
 Counter.initialState = (): State => ({ count: 0 });
 
-const inherited = <Counter label="Inherited theme" />;
-const overridden = <Counter label="Dark theme" context={{ theme: 'dark' }} />;
+function CounterSection(props: { label: string }) {
+  return (
+    <section>
+      <Counter label={props.label} />
+    </section>
+  );
+}
+
+function App() {
+  return (
+    <main>
+      <CounterSection label="Root theme" />
+      <CounterSection label="Dark theme" context={{ theme: 'dark' }} />
+    </main>
+  );
+}
+
+mount(document.querySelector<HTMLElement>('#app')!, <App />, {
+  theme: 'light',
+  track: event => console.log(event),
+});
 ```
 
-The JSX binding in [example/jsx.ts](example/jsx.ts) connects the renderer to the application's context schema. Mount supplies the complete schema once. Each component receives the nearest context automatically, including across components that omit the context parameter. An explicit `context` override shallowly merges into the inherited context for that component and its descendants. TypeScript rejects incompatible component context requirements and invalid JSX overrides. Keep `strict` and `exactOptionalPropertyTypes` enabled to reject explicit `undefined` overrides of required fields.
+The first counter receives `theme: 'light'` from the root. The second receives `theme: 'dark'` from its parent’s override. Both inherit the root’s `track` function. `CounterSection` only passes `label` to `Counter`. The renderer carries context through the section and supplies it as the counter’s third argument.
+
+### Type-safe context
+
+The [JSX binding](example/jsx.ts) uses `AppContext` to check the root values, JSX overrides, and each component’s context requirements. These examples extend the snippet above.
+
+```tsx
+// @ts-expect-error AppContext only allows 'light' or 'dark'.
+<CounterSection label="Invalid theme" context={{ theme: 'blue' }} />;
+
+function NumericTheme(
+  _props: {},
+  _state: undefined,
+  context: ComponentContext<{ theme: number }>,
+) {
+  return <span>{context.theme}</span>;
+}
+
+// @ts-expect-error The inherited AppContext cannot supply a numeric theme.
+<NumericTheme />;
+
+// @ts-expect-error The root must provide track as well as theme.
+mount(document.querySelector<HTMLElement>('#app')!, <App />, { theme: 'light' });
+```
+
+Keep `strict` and `exactOptionalPropertyTypes` enabled to reject explicit `undefined` overrides of required fields. See the [compile-time tests](test/context.types.tsx) for more cases.
 
 The renderer calls `initialState` once per mounted instance. `context.setState` accepts a replacement or updater function and batches renders in a microtask. `context.onMount` runs after DOM insertion, and its optional return value runs on unmount. Use `root.update(view, context?)` to replace the root view or context.
 
