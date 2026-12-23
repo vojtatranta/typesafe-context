@@ -1,0 +1,81 @@
+:root {
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #242a24;
+  background: #e9eee5;
+  font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; padding: clamp(1rem, 8vh, 5rem) 1rem; }
+button, input { font: inherit; }
+button { cursor: pointer; }
+button:focus-visible, input:focus-visible { outline: 2px solid #40734d; outline-offset: 3px; }
+
+.board {
+  max-width: 39rem;
+  margin: 0 auto;
+  padding: clamp(1.25rem, 5vw, 2.75rem);
+  border: 1px solid #d5ded2;
+  border-radius: 1.5rem;
+  background: #fbfcf8;
+  box-shadow: 0 1.25rem 3rem #222e2412;
+}
+
+.board-header h1 {
+  margin: 0;
+  font: 500 clamp(2.75rem, 9vw, 4.5rem)/1 Georgia, serif;
+  letter-spacing: -.075em;
+}
+
+.board-header p { margin: .85rem 0 1.6rem; color: #586656; }
+.composer { display: flex; gap: .55rem; }
+.composer input {
+  flex: 1;
+  min-width: 0;
+  padding: .8rem 1rem;
+  border: 1px solid #c8d1c5;
+  border-radius: .65rem;
+  color: inherit;
+  background: white;
+}
+
+.add {
+  padding: .8rem 1rem;
+  border: 0;
+  border-radius: .65rem;
+  color: white;
+  background: #274c37;
+  font-weight: 650;
+}
+
+.add:disabled { background: #e1e9de; color: #50604d; cursor: default; }
+.filters { display: flex; flex-wrap: wrap; gap: .35rem; margin: 1.4rem 0 1rem; }
+.filters button {
+  padding: .4rem .8rem;
+  border: 0;
+  border-radius: 2rem;
+  color: #465445;
+  background: transparent;
+  font-size: .9rem;
+}
+
+.filters button[aria-pressed="true"], .filters button:hover { background: #e4ecdf; color: #244831; }
+.task-group + .task-group { margin-top: 1.25rem; }
+.task-group h2 { margin: 0 0 .45rem; color: #465445; font-size: .9rem; font-weight: 650; }
+.tasks { display: grid; gap: .55rem; padding: 0; margin: 0; list-style: none; }
+.task {
+  display: flex;
+  align-items: center;
+  min-height: 3.5rem;
+  border: 1px solid #dbe3d7;
+  border-radius: .65rem;
+  background: white;
+}
+
+.task[data-theme="dark"] { background: #edf2e9; color: #556551; }
+.task[data-done="true"] span { text-decoration: line-through; }
+.task-label { display: flex; flex: 1; align-items: center; gap: .7rem; padding: .7rem .85rem; cursor: pointer; overflow-wrap: anywhere; }
+.task-label input { flex: 0 0 auto; width: 1.1rem; height: 1.1rem; accent-color: #3a6447; }
+.remove { border: 0; border-radius: .35rem; margin: 0 .45rem; width: 2.25rem; height: 2.25rem; color: #4a584a; background: transparent; font-size: 1.35rem; }
+.remove:hover { color: #912b26; background: #faeae6; }
+.empty { padding: .75rem; color: #586656; text-align: center; }
